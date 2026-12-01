@@ -57,6 +57,15 @@ anim = {
     "blind": False,
 }
 
+result = {
+    "kind": None,
+    "found": False,
+    "moves": None,
+    "explored": 0,
+    "shortest": None,
+    "message": "",
+}
+
 
 screen = None
 font = None
@@ -125,6 +134,8 @@ def reset_animation():
     anim["paused"] = False
     anim["blind"] = False
     pause_button.config(text="PAUSE")
+    clear_result()
+    display_results()
 
 
 def set_mode(new_mode):
@@ -208,6 +219,12 @@ def run_animation(solver=bfs):
     anim["step"] = 0
     anim["running"] = True
 
+    result["kind"] = "BFS" if solver is bfs else "Dijkstra"
+    result["found"] = steps is not None
+    result["moves"] = steps
+    result["explored"] = len(visited_order)
+    display_results()
+
 
 def run_blind_animation():
     reset_animation()
@@ -218,7 +235,15 @@ def run_blind_animation():
     anim["path"] = []
     anim["step"] = 0
     anim["running"] = True
-    anim["blind"] = True      
+    anim["blind"] = True
+
+    shortest, _, _ = bfs.solve(grid)
+    result["kind"] = "Blind exploration"
+    result["found"] = found
+    result["moves"] = max(len(moves) - 1, 0)
+    result["explored"] = len(set(moves))
+    result["shortest"] = shortest
+    display_results()
 
 
 def update_animation():
@@ -227,6 +252,7 @@ def update_animation():
         total = len(anim["visited"]) + len(anim["path"])
         if anim["step"] >= total:
             anim["running"] = False
+            display_results()
 
 
 def pause_animation():
@@ -237,6 +263,7 @@ def pause_animation():
         else:
             anim["paused"] = True
             pause_button.config(text="RESUME")
+        display_results()
 
 
 def on_cell_click(pos):
@@ -255,19 +282,30 @@ def on_cell_click(pos):
     if mode == "mouse":
         if cell != cheese and cell not in obstacles:
             mouse = cell
+        else:
+            result["message"] = "Can't place the mouse on the\ncheese or on an obstacle."
     elif mode == "cheese":
         if cell != mouse and cell not in obstacles:
             cheese = cell
+        else:
+            result["message"] = "Can't place the cheese on the\nmouse or on an obstacle."
     elif mode == "obstacle":
-        edit_maze.add_obstacle(obstacles, cell, mouse, cheese)
+        if not edit_maze.add_obstacle(obstacles, cell, mouse, cheese):
+            result["message"] = "Can't place an obstacle on the\nmouse or on the cheese."
     elif mode == "remove":
         edit_maze.remove_obstacle(obstacles, cell)
 
     display_maze()
+    display_results()
 
 def randomize():
     reset_animation()
     edit_maze.regenerate_maze(obstacles, mouse, cheese)
+    display_maze()
+
+def connected_maze():
+    reset_animation()
+    edit_maze.regenerate_connected_maze(obstacles, mouse, cheese)
     display_maze()
 
 def clear():
@@ -275,8 +313,55 @@ def clear():
     edit_maze.clear_maze(obstacles)
     display_maze()
 
+def clear_result(message=""):
+    """Forget the last result. message is shown in the RESULT box instead."""
+    result["kind"] = None
+    result["found"] = False
+    result["moves"] = None
+    result["explored"] = 0
+    result["shortest"] = None
+    result["message"] = message
+
+
+def moves_text(count):
+    return str(count) + (" move" if count == 1 else " moves")
+
+
 def display_results():
-    pass
+    if result_label is None:
+        return
+
+    if result["kind"] is None:
+        hint = "Place the mouse, cheese and\nobstacles, then choose a solver."
+        result_label.config(text=result["message"] or hint)
+        return
+
+    lines = ["Method: " + result["kind"]]
+
+    if anim["running"]:
+        lines.append("Status: Paused" if anim["paused"] else "Status: Running...")
+
+    elif result["kind"] == "Blind exploration":
+        if result["found"]:
+            lines.append("Result: Cheese found")
+            lines.append("Moves made: " + moves_text(result["moves"]))
+            lines.append("(this includes steps back)")
+        else:
+            lines.append("Result: Cheese not found")
+            lines.append("The cheese cannot be reached.")
+            lines.append("Moves made: " + moves_text(result["moves"]))
+        lines.append("Cells visited: " + str(result["explored"]))
+
+    else:
+        if result["found"]:
+            lines.append("Result: Cheese is reachable")
+            lines.append("Shortest route: " + moves_text(result["moves"]))
+        else:
+            lines.append("Result: No valid path")
+            lines.append("The cheese cannot be reached.")
+        lines.append("Cells explored: " + str(result["explored"]))
+
+    result_label.config(text="\n".join(lines))
 
 def open_game():
     global screen, font, mouse_img, cheese_img, maze_frame, pause_button, result_label
@@ -321,14 +406,16 @@ def open_game():
     blind_button = make_button(controls_frame, "RUN BLIND EXPLORATION", run_blind_animation, 34)
     pause_button = make_button(controls_frame, "PAUSE", pause_animation, 34)
     random_button = make_button(controls_frame, "RANDOMIZE", randomize, 16)
-    clear_button = make_button(controls_frame, "CLEAR", clear, 16)
+    connectedMaze_button = make_button(controls_frame, "CONNECTED MAZE", connected_maze, 16)
+    clear_button = make_button(controls_frame, "CLEAR", clear, 34)
 
     solve_button.grid(row=0, column=0, columnspan=2, padx=3, pady=3)
     dijkstra_button.grid(row=1, column=0, columnspan=2, padx=3, pady=3)
     blind_button.grid(row=2, column=0, columnspan=2, padx=3, pady=3)
     pause_button.grid(row=3, column=0, columnspan=2, padx=3, pady=3)
     random_button.grid(row=4, column=0, padx=3, pady=3)
-    clear_button.grid(row=4, column=1, padx=3, pady=3)
+    connectedMaze_button.grid(row=4, column=1, padx=3, pady=3)
+    clear_button.grid(row=5, column=0, columnspan=2, padx=3, pady=3)
 
     result_frame = tk.LabelFrame(side_frame, text="RESULT", bg=PANEL, fg=TEXT,
                                  font=("Arial", 10, "bold"), bd=2, relief="groove")
