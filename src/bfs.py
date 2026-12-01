@@ -44,30 +44,49 @@ def get_neighbors(grid, cell):
 
 
 def find_shortest_path(grid, start, goal):
-    """Run BFS from start to goal.
+    """Run BFS and stop as soon as the goal is discovered.
+
+    Returns:
+        visited_order: cells discovered by BFS, in discovery order
+        parent: maps each discovered cell to the cell before it
+        found: True if the goal was reached, otherwise False
     """
-    if start is None or goal is None:
+    if not grid or start is None or goal is None:
         return [], {}, False
+
     for row, col in (start, goal):
         if not _inside(grid, row, col) or grid[row][col] == WALL:
             return [], {}, False
+
+    # This also handles the case where start and goal are the same cell.
+    if start == goal:
+        return [start], {start: None}, True
 
     queue = deque([start])
     visited = {start}
     parent = {start: None}
     visited_order = [start]
 
-    while queue:                      # line empty -> cheese unreachable
+    while queue:
         cell = queue.popleft()
-        if cell == goal:              # cheese found
-            return visited_order, parent, True
-        for neighbor in get_neighbors(grid, cell):
-            if neighbor not in visited:
-                visited.add(neighbor)
-                parent[neighbor] = cell
-                visited_order.append(neighbor)
-                queue.append(neighbor)
 
+        for neighbor in get_neighbors(grid, cell):
+            if neighbor in visited:
+                continue
+
+            # Mark the cell when it is first discovered so it is not queued twice.
+            visited.add(neighbor)
+            parent[neighbor] = cell
+            visited_order.append(neighbor)
+
+            # BFS reaches cells in order of distance. Finding the goal here
+            # means this is already the shortest path, so stop immediately.
+            if neighbor == goal:
+                return visited_order, parent, True
+
+            queue.append(neighbor)
+
+    # The queue became empty, so no path to the goal exists.
     return visited_order, parent, False
 
 

@@ -45,32 +45,3 @@ def regenerate_maze(obstacles, mouse, cheese):
     clear_maze(obstacles)
     randomize_maze(obstacles, mouse, cheese)
     return True
-
-
-# Testing
-# if name == "main":
-#     mouse = (0, 0)
-#     cheese = (15, 15)
-#     obstacles = set()
-
-#     print("Add obstacle:", add_obstacle(obstacles, (2, 3), mouse, cheese))
-#     print("Obstacles:", obstacles)
-
-#     print("Try blocking mouse:", add_obstacle(obstacles, mouse, mouse, cheese))
-#     print("Try blocking cheese:", add_obstacle(obstacles, cheese, mouse, cheese))
-
-#     print("Remove obstacle:", remove_obstacle(obstacles, (2, 3)))
-#     print("Obstacles:", obstacles)
-
-#     add_obstacle(obstacles, (4, 5), mouse, cheese)
-#     add_obstacle(obstacles, (6, 7), mouse, cheese)
-
-#     print("Before clearing:", obstacles)
-#     print("Clear maze:", clear_maze(obstacles))
-#     print("After clearing:", obstacles)
-
-#     print("Randomize maze:", randomize_maze(obstacles, mouse, cheese))
-#     print("Walls after randomize:", len(obstacles))
-
-#     print("Regenerate maze:", regenerate_maze(obstacles, mouse, cheese))
-#     print("Walls after regenerate:", len(obstacles))
