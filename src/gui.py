@@ -1,4 +1,5 @@
 import os
+import sys
 import random
 import traceback
 import tkinter as tk
@@ -351,11 +352,12 @@ def open_game():
 
     root.update()  
 
-    os.environ["SDL_WINDOWID"] = str(maze_frame.winfo_id())
+    if sys.platform != "darwin":
+        os.environ["SDL_WINDOWID"] = str(maze_frame.winfo_id())
     pygame.init()
     screen = pygame.display.set_mode((BOARD, BOARD))
     font = pygame.font.SysFont(None, 28)
-    mouse_img = load_icon("mouse.png")      
+    mouse_img = load_icon("mouse.png")
     cheese_img = load_icon("cheese.png")
 
     maze_frame.bind("<Button-1>", lambda event: on_cell_click((event.x, event.y)))
