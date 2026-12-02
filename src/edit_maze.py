@@ -36,44 +36,40 @@ def randomize_maze(obstacles, mouse, cheese):
 
 def connected_maze(obstacles, mouse, cheese):
     size = len(GRID_SIZE)
-    directions = [(-1, 0), (1, 0), (0, -1), (0, 1)]
+    cells = size // 2
+    directions = [(-1, 0), (0, 1), (1, 0), (0, -1)]
+
 
     walls = set()
     for row in range(size):
         for col in range(size):
             walls.add((row, col))
 
-    walls.remove((0, 0))
-    stack = [(0, 0)]
+    start = (0, 0)
+    visited = {start}
+    stack = [start]
+    walls.discard((2 * start[0] + 1, 2 * start[1] + 1))
+
     while stack:
-        row, col = stack[-1]
+        r, c = stack[-1]
 
-
-        choices = []
+        options = []
         for d_row, d_col in directions:
-            new_row, new_col = row + 2 * d_row, col + 2 * d_col
-            if 0 <= new_row < size and 0 <= new_col < size and (new_row, new_col) in walls:
-                choices.append((new_row, new_col))
+            n_row, n_col = r + d_row, c + d_col
+            if 0 <= n_row < cells and 0 <= n_col < cells and (n_row, n_col) not in visited:
+                options.append((n_row, n_col))
 
-        if choices:
-            new_row, new_col = random.choice(choices)
-            walls.remove((new_row, new_col))
-            walls.remove(((row + new_row) // 2, (col + new_col) // 2))
-            stack.append((new_row, new_col))
+        if options:
+            n_row, n_col = random.choice(options)
+            walls.discard((r + n_row + 1, c + n_col + 1))
+            walls.discard((2 * n_row + 1, 2 * n_col + 1))
+            visited.add((n_row, n_col))
+            stack.append((n_row, n_col))
         else:
             stack.pop()
 
-    if size % 2 == 0:
-        for i in range(size):
-            if (size - 2, i) not in walls:
-                walls.discard((size - 1, i))
-        for i in range(size):
-            if (i, size - 2) not in walls:
-                walls.discard((i, size - 1))
-
     for spot in (mouse, cheese):
         walls.discard(spot)
-
         row, col = spot
         neighbors = []
         for d_row, d_col in directions:
