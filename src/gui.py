@@ -303,10 +303,6 @@ def randomize():
     edit_maze.regenerate_maze(obstacles, mouse, cheese)
     display_maze()
 
-def connected_maze():
-    reset_animation()
-    edit_maze.regenerate_connected_maze(obstacles, mouse, cheese)
-    display_maze()
 
 def clear():
     reset_animation()
@@ -406,16 +402,14 @@ def open_game():
     blind_button = make_button(controls_frame, "RUN BLIND EXPLORATION", run_blind_animation, 34)
     pause_button = make_button(controls_frame, "PAUSE", pause_animation, 34)
     random_button = make_button(controls_frame, "RANDOMIZE", randomize, 16)
-    connectedMaze_button = make_button(controls_frame, "CONNECTED MAZE", connected_maze, 16)
-    clear_button = make_button(controls_frame, "CLEAR", clear, 34)
+    clear_button = make_button(controls_frame, "CLEAR", clear, 16)
 
     solve_button.grid(row=0, column=0, columnspan=2, padx=3, pady=3)
     dijkstra_button.grid(row=1, column=0, columnspan=2, padx=3, pady=3)
     blind_button.grid(row=2, column=0, columnspan=2, padx=3, pady=3)
-    pause_button.grid(row=3, column=0, columnspan=2, padx=3, pady=3)
-    random_button.grid(row=4, column=0, padx=3, pady=3)
-    connectedMaze_button.grid(row=4, column=1, padx=3, pady=3)
-    clear_button.grid(row=5, column=0, columnspan=2, padx=3, pady=3)
+    random_button.grid(row=3, column=0, padx=3, pady=3)
+    clear_button.grid(row=3, column=1, padx=3, pady=3)
+    pause_button.grid(row=4, column=0, columnspan=2, padx=3, pady=3)
 
     result_frame = tk.LabelFrame(side_frame, text="RESULT", bg=PANEL, fg=TEXT,
                                  font=("Arial", 10, "bold"), bd=2, relief="groove")
