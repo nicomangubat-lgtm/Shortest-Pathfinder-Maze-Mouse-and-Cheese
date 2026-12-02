@@ -30,7 +30,7 @@ def remove_obstacle(obstacles, cell):
 def randomize_maze(obstacles, mouse, cheese):
     for row in range(len(GRID_SIZE)):
         for col in range(len(GRID_SIZE[0])):
-            if random.random() < 0.35:
+            if random.random() < 0.25:
                 add_obstacle(obstacles, (row, col), mouse, cheese)
     return True
 

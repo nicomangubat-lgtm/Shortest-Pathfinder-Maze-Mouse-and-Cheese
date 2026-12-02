@@ -146,7 +146,8 @@ def explore(grid):
                 choices.append(neighbor)
 
         if choices:
-            next_cell = random.choice(choices)   # blind, so it just picks one
+            cheese_next = [c for c in choices if grid[c[0]][c[1]] == CHEESE]
+            next_cell = cheese_next[0] if cheese_next else random.choice(choices)
             visited.add(next_cell)
             way_back.append(next_cell)
             moves.append(next_cell)
