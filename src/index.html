@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shortest Pathfinder Maze (Python)</title>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<style>
+  :root { --green:#A3B574; --border:#A9BF7B; --text:#4F6F14; --panel:#FFF8E6; --sel:#C9DA9A; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; padding:16px 16px 90px; font-family:Arial,sans-serif; color:var(--text);
+         background:linear-gradient(90deg,#FFF3D6,#96C8EE); }
+  body::after { content:""; position:fixed; left:0; right:0; bottom:0; height:60px; background:#8DB65A; z-index:-1; }
+  h1 { text-align:center; margin:8px 0 2px; font-size:clamp(24px,5vw,38px); }
+  .sub { text-align:center; margin:0 0 16px; font-weight:bold; }
+  .game { display:flex; flex-wrap:wrap; gap:24px; justify-content:center; align-items:flex-start; }
+  canvas { width:560px; max-width:100%; height:auto; border:6px solid var(--border); background:var(--panel); cursor:pointer; touch-action:manipulation; }
+  .side { width:420px; max-width:100%; background:var(--panel); border:2px solid var(--border); padding:10px; }
+  fieldset { border:2px groove var(--border); margin:0 0 10px; padding:8px; display:grid; gap:6px; }
+  fieldset.two { grid-template-columns:1fr 1fr; }
+  legend { font-weight:bold; font-size:13px; }
+  button { background:var(--green); color:var(--text); border:2px solid var(--border); padding:9px 6px; font:bold 13px Arial; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  button.wide { grid-column:1 / -1; }
+  button.sel { background:var(--sel); box-shadow:inset 0 2px 4px rgba(0,0,0,.25); }
+  #result { min-height:150px; white-space:pre-wrap; font-size:14px; line-height:1.4; }
+  .note { text-align:center; font-size:13px; margin-top:14px; }
+</style>
+</head>
+<body>
+<h1>SHORTEST PATHFINDER MAZE</h1>
+<p class="sub">GROUP 4</p>
+
+<div class="game">
+  <canvas id="board" width="560" height="560"></canvas>
+  <div class="side">
+    <fieldset class="two"><legend>CUSTOMIZE</legend>
+      <button data-mode="mouse">PLACE MOUSE</button>
+      <button data-mode="cheese">PLACE CHEESE</button>
+      <button data-mode="obstacle">PLACE OBSTACLE</button>
+      <button data-mode="remove">REMOVE OBSTACLE</button>
+    </fieldset>
+    <fieldset class="two"><legend>CONTROLS</legend>
+      <button class="wide" id="bfsBtn">SOLVE USING BFS</button>
+      <button class="wide" id="dijkstraBtn">SOLVE USING DIJKSTRA</button>
+      <button class="wide" id="blindBtn">RUN BLIND EXPLORATION</button>
+      <button id="randomBtn">RANDOMIZE</button>
+      <button id="clearBtn">CLEAR</button>
+      <button class="wide" id="pauseBtn">PAUSE</button>
+    </fieldset>
+    <fieldset><legend>RESULT</legend><div id="result"></div></fieldset>
+  </div>
+</div>
+<script>
+
+const N = 16, CELL = 35, SIZE = N * CELL, ICON = CELL - 4;
+const rowOf = i => Math.floor(i / N), colOf = i => i % N;
+const toIdx = ([r, c]) => r * N + c;
+
+let bridge = null;
+let mouse = 0, cheese = 15 * N + 15, mode = "mouse";
+let obstacles = new Set();
+const anim = { visited: [], path: [], step: 0, running: false, paused: false, blind: false };
+let result = { kind: null, found: false, moves: null, explored: 0, message: "" };
+
+const canvas = document.getElementById("board"), ctx = canvas.getContext("2d");
+const resultBox = document.getElementById("result"), pauseBtn = document.getElementById("pauseBtn");
+
+function refresh() {
+  const s = JSON.parse(bridge.state());
+  mouse = toIdx(s.mouse); cheese = toIdx(s.cheese); obstacles = new Set(s.obstacles.map(toIdx));
+}
+
+
+function loadIcon(src) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      let box = { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
+      try {
+        const t = document.createElement("canvas"); t.width = box.w; t.height = box.h;
+        const x = t.getContext("2d"); x.drawImage(img, 0, 0);
+        const d = x.getImageData(0, 0, t.width, t.height).data;
+        let x0 = t.width, y0 = t.height, x1 = -1, y1 = -1;
+        for (let y = 0; y < t.height; y++) for (let xx = 0; xx < t.width; xx++)
+          if (d[(y * t.width + xx) * 4 + 3] > 0) { x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+        if (x1 >= 0) box = { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+      } catch (e) {}
+      resolve({ img, box });
+    };
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+let mouseIcon = null, cheeseIcon = null;
+
+
+function drawPiece(icon, letter, cell) {
+  const x0 = colOf(cell) * CELL, y0 = rowOf(cell) * CELL;
+  if (icon) {
+    const { img, box } = icon, s = ICON / Math.max(box.w, box.h), w = box.w * s, h = box.h * s;
+    ctx.drawImage(img, box.x, box.y, box.w, box.h, x0 + (CELL - w) / 2, y0 + (CELL - h) / 2, w, h);
+  } else { ctx.fillStyle = "#000"; ctx.font = "24px Arial"; ctx.fillText(letter, x0 + 9, y0 + 26); }
+}
+function fillCell(i, color) { ctx.fillStyle = color; ctx.fillRect(colOf(i) * CELL, rowOf(i) * CELL, CELL, CELL); }
+
+function drawMaze() {
+  ctx.fillStyle = "#FFF8E6"; ctx.fillRect(0, 0, SIZE, SIZE);
+  const vCount = Math.min(anim.step, anim.visited.length);
+  const pCount = Math.max(0, anim.step - anim.visited.length);
+  anim.visited.slice(0, vCount).forEach(i => fillCell(i, "rgb(255,255,0)"));
+  anim.path.slice(0, pCount).forEach(i => fillCell(i, "rgb(0,165,255)"));
+  obstacles.forEach(i => fillCell(i, "#A3B574"));
+  ctx.strokeStyle = "#A3B574"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = 0; i <= N; i++) { ctx.moveTo(i * CELL + .5, 0); ctx.lineTo(i * CELL + .5, SIZE); ctx.moveTo(0, i * CELL + .5); ctx.lineTo(SIZE, i * CELL + .5); }
+  ctx.stroke();
+  let spot = mouse;
+  if (anim.blind && anim.step > 0) spot = anim.visited[vCount - 1];
+  else if (pCount > 0) spot = anim.path[pCount - 1];
+  if (spot !== cheese) drawPiece(cheeseIcon, "C", cheese);
+  drawPiece(mouseIcon, "M", spot);
+}
+
+const movesText = n => n + (n === 1 ? " move" : " moves");
+function showResults() {
+  if (result.kind === null) {
+    resultBox.textContent = result.message || "Place the mouse, cheese and\nobstacles, then choose a solver.";
+    return;
+  }
+  const blind = result.kind === "Blind exploration";
+  const L = ["Method: " + result.kind];
+  if (anim.running) {
+    L.push(anim.paused ? "Status: Paused" : "Status: Running...");
+    if (!result.found) L.push("", blind ? "Result: Cheese not found" : "Result: No valid path", "The cheese cannot be reached.");
+  } else if (blind) {
+    if (result.found) L.push("Result: Cheese found", "Moves made: " + movesText(result.moves), "(this includes steps back)");
+    else L.push("Result: Cheese not found", "The cheese cannot be reached.", "Moves made: " + movesText(result.moves));
+    L.push("Cells visited: " + result.explored);
+  } else {
+    if (result.found) L.push("Result: Cheese is reachable", "Shortest route: " + movesText(result.moves));
+    else L.push("Result: No valid path", "The cheese cannot be reached.");
+    L.push("Cells explored: " + result.explored);
+  }
+  resultBox.textContent = L.join("\n");
+}
+function resetAnimation() {
+  Object.assign(anim, { visited: [], path: [], step: 0, running: false, paused: false, blind: false });
+  pauseBtn.textContent = "PAUSE";
+  result = { kind: null, found: false, moves: null, explored: 0, message: "" };
+  showResults();
+}
+function checkReachable() {
+  if (!bridge.reachable()) {
+    const warning = "No valid path.\nThe cheese cannot be reached.";
+    result.message = result.message ? result.message + "\n\n" + warning : warning;
+  }
+  showResults();
+}
+
+function runSolver(method, name) {
+  resetAnimation();
+  const r = JSON.parse(bridge.solve(method));
+  Object.assign(anim, { visited: r.visited.map(toIdx), path: r.path.map(toIdx), step: 0, running: true });
+  result = { kind: name, found: r.steps !== null, moves: r.steps, explored: r.visited.length, message: "" };
+  showResults();
+}
+function runBlind() {
+  resetAnimation();
+  const r = JSON.parse(bridge.blind()), moves = r.moves.map(toIdx);
+  Object.assign(anim, { visited: moves, path: [], step: 0, running: true, blind: true });
+  result = { kind: "Blind exploration", found: r.found, moves: Math.max(moves.length - 1, 0), explored: new Set(moves).size, message: "" };
+  showResults();
+}
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("sel", b.dataset.mode === m));
+}
+canvas.addEventListener("click", e => {
+  if (!bridge) return;
+  const rect = canvas.getBoundingClientRect();
+  const col = Math.floor((e.clientX - rect.left - 6) * SIZE / (rect.width - 12) / CELL);
+  const row = Math.floor((e.clientY - rect.top - 6) * SIZE / (rect.height - 12) / CELL);
+  if (row < 0 || row >= N || col < 0 || col >= N) return;
+  resetAnimation();
+  if (mode === "mouse") {
+    if (!bridge.place_mouse(row, col)) result.message = "Can't place the mouse on the\ncheese or on an obstacle.";
+  } else if (mode === "cheese") {
+    if (!bridge.place_cheese(row, col)) result.message = "Can't place the cheese on the\nmouse or on an obstacle.";
+  } else if (mode === "obstacle") {
+    if (!bridge.add_obstacle(row, col)) result.message = "Can't place an obstacle on the\nmouse or on the cheese.";
+  } else {
+    bridge.remove_obstacle(row, col);
+  }
+  refresh(); drawMaze(); checkReachable();
+});
+document.querySelectorAll("[data-mode]").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+document.getElementById("bfsBtn").onclick = () => runSolver("bfs", "BFS");
+document.getElementById("dijkstraBtn").onclick = () => runSolver("dijkstra", "Dijkstra");
+document.getElementById("blindBtn").onclick = runBlind;
+document.getElementById("randomBtn").onclick = () => { resetAnimation(); bridge.randomize(); refresh(); drawMaze(); checkReachable(); };
+document.getElementById("clearBtn").onclick = () => { resetAnimation(); bridge.clear(); refresh(); drawMaze(); };
+pauseBtn.onclick = () => {
+  if (!anim.running) return;
+  anim.paused = !anim.paused;
+  pauseBtn.textContent = anim.paused ? "RESUME" : "PAUSE";
+  showResults();
+};
+
+async function boot() {
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach(b => b.disabled = true);
+  resultBox.textContent = "Loading Python...";
+  try {
+    const py = await loadPyodide();
+    py.runPython("import sys; sys.path.insert(0, '/home/pyodide')");
+    for (const f of ["maze_model.py", "edit_maze.py", "bfs.py", "dijkstra.py", "bridge.py"]) {
+      const res = await fetch(f);
+      if (!res.ok) throw new Error("Could not load " + f);
+      py.FS.writeFile("/home/pyodide/" + f, await res.text());
+    }
+    bridge = py.pyimport("bridge");
+    [mouseIcon, cheeseIcon] = await Promise.all([loadIcon("mouse.png"), loadIcon("cheese.png")]);
+    setMode("mouse");
+    bridge.randomize(); refresh(); resetAnimation(); checkReachable();
+    buttons.forEach(b => b.disabled = false);
+    setInterval(() => {
+      if (anim.running && !anim.paused) {
+        anim.step++;
+        if (anim.step >= anim.visited.length + anim.path.length) { anim.running = false; showResults(); }
+      }
+      drawMaze();
+    }, 1000 / 30);
+  } catch (err) {
+    resultBox.textContent = "Something went wrong:\n" + err.message +
+      "\n\nOpen this page from GitHub Pages or a local server (python -m http.server), not by double-clicking it.";
+  }
+}
+boot();
+</script>
+</body>
+</html>
