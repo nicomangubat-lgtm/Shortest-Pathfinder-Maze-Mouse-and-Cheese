@@ -92,7 +92,6 @@ root.report_callback_exception = show_error
 
 
 def draw_background(canvas, width, height):
-    """Sky gradient, a grass strip, grass bumps and little flowers."""
     for x in range(0, width, 10):
         t = x / width
         rgb = (int(255 - 105 * t), int(243 - 43 * t), int(214 + 24 * t))
@@ -296,12 +295,13 @@ def on_cell_click(pos):
         edit_maze.remove_obstacle(obstacles, cell)
 
     display_maze()
-    display_results()
+    check_reachable()
 
 def randomize():
     reset_animation()
     edit_maze.regenerate_maze(obstacles, mouse, cheese)
     display_maze()
+    check_reachable()
 
 
 def clear():
@@ -310,7 +310,6 @@ def clear():
     display_maze()
 
 def clear_result(message=""):
-    """Forget the last result. message is shown in the RESULT box instead."""
     result["kind"] = None
     result["found"] = False
     result["moves"] = None
@@ -321,6 +320,17 @@ def clear_result(message=""):
 
 def moves_text(count):
     return str(count) + (" move" if count == 1 else " moves")
+
+
+def check_reachable():
+    steps, _, _ = bfs.solve(build_grid())
+    if steps is None:
+        warning = "No valid path.\nThe cheese cannot be reached."
+        if result["message"]:
+            result["message"] += "\n\n" + warning
+        else:
+            result["message"] = warning
+    display_results()
 
 
 def display_results():
@@ -336,6 +346,13 @@ def display_results():
 
     if anim["running"]:
         lines.append("Status: Paused" if anim["paused"] else "Status: Running...")
+        if not result["found"]:
+            lines.append("")
+            if result["kind"] == "Blind exploration":
+                lines.append("Result: Cheese not found")
+            else:
+                lines.append("Result: No valid path")
+            lines.append("The cheese cannot be reached.")
 
     elif result["kind"] == "Blind exploration":
         if result["found"]:
@@ -415,7 +432,7 @@ def open_game():
                                  font=("Arial", 10, "bold"), bd=2, relief="groove")
     result_frame.grid(row=2, column=0, padx=10, pady=(5, 10), sticky="ew")
 
-    result_label = tk.Label(result_frame, text="", bg=PANEL, fg=TEXT,
+    result_label = tk.Label(result_frame, text="", bg=PANEL, fg=TEXT, 
                             width=38, height=9, anchor="nw", justify="left")
     result_label.pack(padx=5, pady=5)
 
